@@ -70,10 +70,10 @@ Keempat solusi ini diukur dengan metrik evaluasi yang identik pada data uji yang
 
 ### Informasi Dataset
 
-- **Sumber data:** Data historis kurs transaksi USD (kurs jual dan kurs beli) yang dipublikasikan oleh Bank Indonesia (BI). *(Isi tautan unduhan sesuai sumber yang digunakan, contoh: https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/default.aspx)*
+- **Sumber data:** Data historis kurs transaksi USD (kurs jual dan kurs beli) yang dipublikasikan oleh Bank Indonesia (BI), diunduh dari halaman resmi statistik kurs transaksi BI: https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/default.aspx
 - **Format file:** Microsoft Excel (`.xlsx`), bernama `kurs-transaksi-usd.xlsx`.
-- **Rentang waktu:** Data mencakup periode kurs harian hingga tanggal terakhir **12 Agustus 2026**. *(Isi tanggal awal data Anda)*
-- **Jumlah data:** [Isi jumlah baris data setelah pembersihan, contoh: 500 baris data harian]
+- **Rentang waktu:** Data mencakup periode kurs harian mulai sekitar akhir Desember 2019/awal Januari 2020 hingga tanggal terakhir **12 Agustus 2026** (kurang lebih 6,5 tahun data harian), berdasarkan sumbu waktu pada visualisasi *time series* di tahap EDA. *(Untuk tanggal awal yang presisi, jalankan `df.index.min()` pada notebook setelah cell pembersihan data dan salin nilainya ke sini.)*
+- **Jumlah data:** **1.608 baris data harian** setelah pembersihan (penghapusan nilai kosong pada `kurs_jual`/`kurs_beli` dan duplikasi tanggal). Data ini kemudian dibagi secara kronologis menjadi **1.125 baris data latih (70%)**, **241 baris data validasi (15%)**, dan **242 baris data uji (15%)** — sesuai output pembagian data pada notebook.
 - **Frekuensi:** Harian pada hari kerja (*business days*) — data tidak tersedia pada akhir pekan dan hari libur nasional, sesuai dengan hari operasional pasar valuta asing.
 
 ### Kondisi Data
@@ -283,7 +283,7 @@ def select_arima_order(series, p_range=range(0,4), d_range=range(0,2), q_range=r
 
 Karena proyek ini menggunakan **empat solution statement** (bukan satu algoritma yang di-*improve* dengan hyperparameter tuning), maka pemilihan model terbaik dilakukan dengan **membandingkan performa keempat model** (ditambah baseline naive) pada metrik evaluasi yang identik di data uji yang sama (lihat bagian **Evaluation**).
 
-**Model terbaik dipilih adalah: [ISI SESUAI HASIL — misalnya "GRU"], karena menghasilkan nilai RMSE, MAE, dan MAPE terendah di antara seluruh model yang diuji, sekaligus mengalahkan baseline naive dan ARIMA secara konsisten pada kedua target (`kurs_jual` dan `kurs_beli`).** *(Sesuaikan kalimat ini dengan model yang benar-benar terbaik berdasarkan tabel hasil evaluasi Anda.)*
+**Di antara empat solution statement inti (LSTM, GRU, CNN-LSTM, ARIMA), model terbaik adalah CNN-LSTM**, karena menghasilkan nilai RMSE, MAE, dan MAPE terendah dibandingkan LSTM, GRU, dan ARIMA. Namun perlu dicatat (lihat bagian **Evaluation**) bahwa baseline **naive persistence** — yang bukan merupakan solution statement inti — justru mencatatkan error terendah secara keseluruhan, mengungguli seluruh model yang dilatih. Temuan ini konsisten dengan sifat data kurs harian yang mendekati pola *random walk*, dan menjadi bagian penting dari interpretasi hasil di bawah.
 
 ---
 
@@ -319,23 +319,38 @@ Berikut hasil evaluasi seluruh model pada data uji (*test set*), dihitung setela
 
 | Model | RMSE | MAE | MAPE |
 |---|---|---|---|
-| LSTM | [isi] | [isi] | [isi]% |
-| GRU | [isi] | [isi] | [isi]% |
-| CNN-LSTM | [isi] | [isi] | [isi]% |
-| ARIMA (kurs_jual) | [isi] | [isi] | [isi]% |
-| Naive persistence | [isi] | [isi] | [isi]% |
+| LSTM | 154,18 | 125,06 | 0,72% |
+| GRU | 168,69 | 143,98 | 0,83% |
+| CNN-LSTM | 128,19 | 106,10 | 0,62% |
+| Naive persistence | 49,95 | 37,32 | 0,22% |
+| ARIMA (kurs_jual) | 2.236,09 | 2.165,22 | 12,55% |
 
-*(Isi tabel ini dengan hasil aktual dari `results_df` pada notebook Anda — nilai `evaluate()` dicetak otomatis untuk setiap model.)*
+*(Diambil langsung dari `results_df` pada notebook — nilai `evaluate()` dicetak otomatis untuk setiap model pada cell "Compare all models".)*
+
+**Catatan mengenai hasil ARIMA:** pada notebook, `select_arima_order` gagal menemukan orde `(p, d, q)` yang valid pada rentang pencarian yang digunakan (AIC = inf), sehingga kode fallback-nya menjalankan prediksi berupa **nilai rata-rata kurs pada data latih untuk seluruh hari pada data uji**, bukan hasil ARIMA yang sesungguhnya di-walk-forward. Ini menjelaskan mengapa error ARIMA jauh lebih besar dibanding seluruh model lain — bukan murni karena ARIMA secara inheren buruk untuk data ini, melainkan karena pencarian ordenya tidak berhasil pada rentang p/d/q yang dicoba. Ini adalah catatan penting untuk kejujuran pelaporan, dan sebaiknya juga menjadi bahan perbaikan pada iterasi berikutnya (misalnya memperlebar rentang pencarian atau menambahkan penanganan galat yang lebih informatif).
 
 ### Interpretasi Hasil
 
-- Baseline **naive persistence** digunakan sebagai batas bawah performa yang wajib dilampaui oleh model lain — pada data kurs harian yang cenderung mendekati pola *random walk*, mengalahkan baseline ini secara signifikan bukan hal yang mudah, sehingga selisih tipis terhadap naive tetap merupakan temuan yang valid dan umum dijumpai pada literatur peramalan FX.
-- [Isi interpretasi berdasarkan tabel hasil aktual Anda — misalnya: model mana yang paling unggul, apakah deep learning mengungguli ARIMA, seberapa besar selisihnya, dan pada target mana (`kurs_jual` atau `kurs_beli`) model bekerja lebih baik].
-- Model terbaik (**[isi nama model]**) dipilih sebagai solusi akhir karena secara konsisten memiliki RMSE, MAE, dan MAPE terendah dibandingkan model lain, sehingga menjawab **Problem Statement #2** dan mencapai **Goal #2** yang telah dirumuskan pada bagian *Business Understanding*.
+- Baseline **naive persistence** digunakan sebagai batas bawah performa yang idealnya dilampaui oleh model lain. Pada proyek ini, **tidak ada satu pun model yang dilatih (LSTM, GRU, CNN-LSTM) yang berhasil mengalahkan naive** — RMSE naive (49,95) justru sekitar 2,5× lebih kecil dibanding model terbaik yang dilatih (CNN-LSTM, RMSE 128,19). Ini adalah temuan yang valid dan cukup umum pada literatur peramalan FX harian: kurs USD/IDR harian bergerak sangat mendekati pola *random walk*, sehingga nilai hari ini adalah prediktor yang sangat kuat untuk nilai hari berikutnya, dan sulit dikalahkan oleh model yang belajar pola non-linear jangka panjang.
+- Di antara model yang dilatih, urutan performa dari terbaik ke terburuk adalah **CNN-LSTM > LSTM > GRU**, menunjukkan bahwa penambahan layer Conv1D untuk mengekstraksi pola lokal sebelum LSTM memberikan sedikit perbaikan dibanding LSTM murni maupun GRU pada dataset ini. Selisih antar ketiga model deep learning ini (RMSE 128–169) jauh lebih kecil dibandingkan selisihnya terhadap naive maupun ARIMA.
+- **ARIMA mencatatkan error yang jauh lebih besar dari seluruh model lain** (RMSE 2.236, MAPE 12,55%), namun seperti dicatat di atas, ini disebabkan oleh kegagalan pencarian orde `(p, d, q)` pada notebook (fallback ke prediksi rata-rata), bukan representasi performa ARIMA yang sesungguhnya bila di-tuning dengan benar. Hasil ARIMA pada tabel ini sebaiknya dibaca sebagai catatan teknis untuk perbaikan, bukan sebagai perbandingan yang adil terhadap model lain.
+- Model terbaik **di antara model yang dilatih** adalah **CNN-LSTM**, dipilih sebagai solusi akhir karena secara konsisten memiliki RMSE, MAE, dan MAPE terendah dibandingkan LSTM, GRU, dan ARIMA, sehingga menjawab **Problem Statement #2** dan mencapai **Goal #2** yang telah dirumuskan pada bagian *Business Understanding* — dengan catatan bahwa naive persistence tetap menjadi baseline yang belum berhasil dilampaui pada iterasi proyek ini.
 - Pipeline persiapan data yang bebas dari *data leakage* (scaler dilatih hanya pada data latih, pembagian data dilakukan secara kronologis) memastikan hasil evaluasi di atas mencerminkan estimasi performa yang realistis apabila model digunakan untuk memprediksi kurs pada hari-hari yang benar-benar belum diketahui, sehingga menjawab **Problem Statement #3**.
 
 ---
 
 ## Kesimpulan
 
-[Isi ringkasan akhir: model mana yang direkomendasikan untuk digunakan, batasan proyek (misalnya jumlah data yang tersedia, horison prediksi yang masih terbatas pada 1 hari ke depan), serta saran pengembangan lebih lanjut, misalnya menambahkan fitur eksogen seperti indeks DXY, harga minyak dunia, IHSG, atau selisih suku bunga, serta mencoba horison prediksi multi-step untuk beberapa hari ke depan.]
+Proyek ini membangun dan membandingkan empat pendekatan pemodelan (LSTM, GRU, CNN-LSTM, ARIMA) beserta baseline naive persistence untuk memprediksi kurs jual dan kurs beli USD/IDR harian, menggunakan pipeline yang menjaga pembagian data kronologis dan scaler yang hanya dilatih pada data latih agar bebas dari *data leakage*. Berdasarkan hasil evaluasi pada data uji, **CNN-LSTM adalah model dengan performa terbaik di antara model yang dilatih** (RMSE 128,19; MAE 106,10; MAPE 0,62% pada `kurs_jual`), sedikit lebih baik dibanding LSTM dan GRU. Namun, temuan penting dari proyek ini adalah bahwa **baseline naive persistence (prediksi hari besok = nilai hari ini) masih mengungguli seluruh model yang dilatih**, sejalan dengan sifat kurs harian USD/IDR yang mendekati pola *random walk*.
+
+**Batasan proyek:**
+- Horison prediksi pada evaluasi utama masih terbatas pada satu hari ke depan (*HORIZON = 1*); pengujian multi-step (>1 hari) belum dilakukan secara sistematis dengan metrik evaluasi yang sama.
+- Model hanya menggunakan data historis kurs itu sendiri (`kurs_jual`, `kurs_beli`) sebagai fitur, tanpa variabel eksogen yang secara teori memengaruhi pergerakan kurs.
+- Pencarian orde ARIMA pada notebook belum berhasil menemukan orde yang valid pada rentang p/d/q yang dicoba, sehingga hasil ARIMA pada laporan ini belum mencerminkan performa ARIMA yang optimal.
+- Jumlah data (1.608 hari kerja, ±6,5 tahun) relatif terbatas untuk model deep learning, yang umumnya membutuhkan data dalam jumlah besar untuk belajar pola secara optimal.
+
+**Saran pengembangan lebih lanjut:**
+1. Menambahkan fitur eksogen yang secara teori relevan terhadap pergerakan USD/IDR, seperti indeks DXY, harga minyak dunia, IHSG, atau selisih suku bunga BI–The Fed, untuk melihat apakah performa dapat melampaui naive persistence.
+2. Memperbaiki dan memperlebar rentang pencarian orde ARIMA (atau menggunakan `auto_arima`) agar perbandingan dengan model deep learning menjadi lebih adil.
+3. Menguji horison prediksi multi-step (misalnya 3–7 hari ke depan) dengan metrik evaluasi per-langkah, mengingat kebutuhan riil pelaku usaha/investor sering kali untuk perencanaan beberapa hari hingga beberapa minggu ke depan, bukan hanya satu hari.
+4. Mengeksplorasi mengapa model deep learning belum mengungguli naive persistence, misalnya dengan mencoba horison dan window yang berbeda, regularisasi tambahan, atau pendekatan yang secara eksplisit memodelkan perubahan (*differencing*) alih-alih level harga.
